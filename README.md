@@ -1,33 +1,31 @@
 # HIRADIA (هیرادیا) — Science Deck AI
 
 > **Turn Knowledge Into Visual Science**  
-> Native Android Application (`com.hiradia.academic`) • v1.0.9
+> Native Android Application (`com.hiradia.academic.iafaly`) • v1.0.11
 
 ---
 
 ## معرفی فارسی (Persian Introduction)
 
-**هیرادیا (HIRADIA)** یک اپلیکیشن تخصصی اندروید برای تبدیل اسناد دانشگاهی و علمی (PDF، DOCX، PPTX و تصویر صفحات کتاب تا ۷۰ صفحه) به ارائه‌های پاورپوینت قابل ویرایش (`.pptx`) و جزوه‌های مطالعاتی `.pdf` با پشتیبانی کامل از زبان فارسی راست‌به‌چپ (RTL)، تایپوگرافی **Vazirmatn** و اصطلاحات دوزبانه فارسی–انگلیسی–لاتین است.
+**هیرادیا (HIRADIA)** یک اپلیکیشن تخصصی اندروید برای تبدیل اسناد دانشگاهی و علمی (PDF، DOCX و تصویر صفحات کتاب تا ۷۰ صفحه) به جزوه‌ها و فایل‌های PDF آکادمیک با پشتیبانی کامل از زبان فارسی راست‌به‌چپ (RTL)، فونت **Vazirmatn**، بیش از ۵۴ قالب نمودار و اینفوگرافیک علمی، ابزارهای برش و جایگزینی تصویر و مدیریت چندپروژه‌ای است.
 
-امکانات کلیدی هیرادیا در نسخه ۱.۰.۹:
+امکانات کلیدی هیرادیا در نسخه ۱.۰.۱۱:
 - **استخر هوشمند چند کلید API با اولویت و پیش‌فرض آماده**: پشتیبانی از اولویت‌بندی ترتیبی (`1, 2, 3...`)، چرخش چرخشی و پردازش هم‌زمان کنترل‌شده همراه با پیش‌فرض‌های یک‌ضربه‌ای «پایدار و اقتصادی»، «سرعت بالا» و «ضدقطعی و مقاوم» روی مدل پیش‌فرض `gemini-3.5-flash-lite`.
-- **پردازش تا ۷۰ صفحه با ازسرگیری خودکار**: ذخیره پایدار پیشرفت هر صفحه (Checkpoint) و ادامه خودکار از همان صفحه متوقف‌شده هنگام Timeout یا قطعی اینترنت.
-- **سرویس پس‌زمینه و نوار پیشرفت زنده**: نمایش درصد و صفحه فعلی هم در نوار ابزار بالای برنامه و هم در اعلان اندروید (`ForegroundService`) بدون توقف هنگام خروج از اپ.
-- **بازنویسی آکادمیک فارسی و انگلیسی**: حالت‌های دانشگاهی، آموزشی، نکته‌محور و امتحانی با حفظ امانت‌داری علمی و برچسب‌گذاری موارد نامطمئن.
-- **موتور تصویرسازی علمی و استودیوی ۱۶:۹**: تولید تصاویر آموزشی، مقایسه قبل و بعد دیاگرام‌ها، کنترل کیفیت علمی (QC) و خروجی واقعی `.pptx` و `.pdf`.
+- **پردازش تا ۷۰ صفحه با ازسرگیری خودکار**: ذخیره پایدار پیشرفت هر مرحله (تحلیل، جستجوی وب، بسته‌های PDF و تصاویر) در Checkpoint و ادامه خودکار هنگام محدودیت سهمیه یا قطعی اینترنت.
+- **مدیریت چندپروژه‌ای سریع و بدون لگ**: تعریف پروژه‌های مجزا، مشاهده حجم اشغالی هر پروژه روی دیسک، تغییر نام و بازگشت فوری به پروژه‌های قبلی.
+- **کارگاه PDF با ۵۴ قالب بصری و ابزار تصویر**: تولید نمودارها و اینفوگرافیک‌های علمی، جستجوی علمی وب/ویکی‌پدیا، برش دقیق تصاویر صفحات منبع، حذف خودکار حاشیه و جایگزینی از گالری.
 
 ---
 
 ## Architecture & Tech Stack
 
-- **Language & UI**: Kotlin, Jetpack Compose, Material Design 3 (Botanical Green, Warm Beige, Subtle Gold)
+- **Language & UI**: Kotlin, Jetpack Compose, Material Design 3 (Botanical Green, Warm Beige, Antique Gold)
 - **Typography**: Bundled `Vazirmatn`, `Playfair Display`, `Plus Jakarta Sans`, `JetBrains Mono`
-- **AI & Key Routing**: Direct Gemini REST API Pool encrypted at rest via **Android Keystore (AES-256-GCM)**, supporting `gemini-3.5-flash-lite` (default), `gemini-2.5-flash`, and `gemini-2.5-pro` with automatic 429 cooldown failover and priority/round-robin/concurrent scheduling
+- **AI & Key Routing**: Direct Gemini REST API Pool encrypted at rest via **Android Keystore (AES-256-GCM)**, supporting `gemini-3.5-flash-lite` default and full multi-model fallback chains
 - **Background & Resilience**: Android `dataSync` `AnalysisForegroundService` + atomic `AnalysisCheckpointStore` + Room (`projects`, `export_records`) + Jetpack DataStore Preferences
-- **Document Extraction**: Android `PdfRenderer` (up to 70 pages per document), OpenXML `ZipInputStream` + `XmlPullParser` for DOCX/PPTX, `BitmapFactory` downsampling + sharpness inspection
-- **Export Engines**:
-  - `PptxExporter`: Pure Kotlin 16:9 OpenXML `.pptx` writer with editable shapes, RTL paragraphs, native tables, embedded visuals, and speaker notes
-  - `PdfExporter`: Android `PdfDocument` + `StaticLayout` with `Vazirmatn` RTL shaping for both **Presentation PDF** and **A4 Study Notes PDF**
+- **Document Extraction**: Android `PdfRenderer` (up to 70 pages per document), OpenXML `ZipInputStream` + `XmlPullParser` for DOCX, local `ImageToolProcessor` (crop, auto-trim, clarity lift)
+- **Export Engine**:
+  - `PdfExporter`: Android `PdfDocument` + `StaticLayout` + `PdfCompressor` with `Vazirmatn` RTL shaping, 54+ vector charts/infographics, and automatic compression
 
 ---
 
@@ -38,8 +36,8 @@
    ```bash
    ./gradlew :app:assembleDebug
    ```
-3. Run unit & Robolectric tests:
+3. Run JVM unit tests:
    ```bash
-   ./gradlew :app:testDebugUnitTest
+   ./gradlew :app:testDebugUnitTest --tests "com.example.ExampleUnitTest"
    ```
-4. GitHub Actions automatically builds, tests, and publishes `HIRADIA-v1.0.9.apk` (zero signing secrets or encryption required).
+4. GitHub Actions automatically reads `versionName` from `app/build.gradle.kts`, runs tests, and publishes `HIRADIA-v1.0.11.apk`.
