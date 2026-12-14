@@ -1,0 +1,8 @@
+{
+  "name": "Remix Science Deck AI",
+  "description": "Transform academic documents and lecture notes into professional, AI-powered PowerPoint and PDF study materials instantly.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

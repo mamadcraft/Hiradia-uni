@@ -1,0 +1,839 @@
+package com.example
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.localization.LocalAppStrings
+import com.example.localization.UiLanguage
+import com.example.model.ExportRecord
+import com.example.model.PdfDocumentLayoutMode
+import com.example.security.configureAppCheck
+import com.example.service.AnalysisLiveStatus
+import com.example.ui.components.TaskStatusBanner
+import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.HelpScreen
+import com.example.ui.screens.PdfStudioScreen
+import com.example.ui.screens.QualityAndExportScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.UploadAndOutlineScreen
+import com.example.ui.state.HiradiaViewModel
+import com.example.ui.theme.AntiqueGold
+import com.example.ui.theme.HiradiaTheme
+import com.example.ui.theme.ScientificSuccess
+import com.example.ui.theme.ScientificWarning
+import java.io.File
+
+object HiradiaRoutes {
+    const val DASHBOARD = "dashboard"
+    const val ANALYZE = "analyze"
+    const val SETTINGS = "settings"
+    const val STUDIO = "studio"
+    const val EXPORT = "export"
+    const val HELP = "help"
+}
+
+private data class NavDestination(
+    val route: String,
+    val icon: ImageVector,
+    val labelSelector: (com.example.localization.AppStrings) -> String
+)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
+        enableEdgeToEdge()
+
+        setContent {
+            val viewModel: HiradiaViewModel = viewModel()
+            val uiLanguage by viewModel.uiLanguage.collectAsStateWithLifecycle()
+            val darkMode by viewModel.darkMode.collectAsStateWithLifecycle()
+
+            HiradiaTheme(language = uiLanguage, darkTheme = darkMode) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    HiradiaAppShell(viewModel = viewModel)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HiradiaAppShell(viewModel: HiradiaViewModel) {
+    val context = LocalContext.current
+    val navController = rememberNavController()
+    val strings = LocalAppStrings.current
+
+    val uiLanguage by viewModel.uiLanguage.collectAsStateWithLifecycle()
+    val darkMode by viewModel.darkMode.collectAsStateWithLifecycle()
+    val currentProject by viewModel.currentProject.collectAsStateWithLifecycle()
+    val recentProjectSummaries by viewModel.recentProjectSummaries.collectAsStateWithLifecycle()
+    val exportHistory by viewModel.exportHistory.collectAsStateWithLifecycle()
+    val selectedSectionIndex by viewModel.selectedSectionIndex.collectAsStateWithLifecycle()
+    val taskState by viewModel.taskState.collectAsStateWithLifecycle()
+    val analysisStatus by viewModel.analysisStatus.collectAsStateWithLifecycle()
+    val apiKeys by viewModel.apiKeys.collectAsStateWithLifecycle()
+    val executionConfig by viewModel.executionConfig.collectAsStateWithLifecycle()
+    val isTestingAllKeys by viewModel.isTestingAllKeys.collectAsStateWithLifecycle()
+    val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
+    val canRedo by viewModel.canRedo.collectAsStateWithLifecycle()
+    val failedPdfSectionIds by viewModel.failedPdfSectionIds.collectAsStateWithLifecycle()
+    val webImageResults by viewModel.webImageResults.collectAsStateWithLifecycle()
+    val isSearchingWebImages by viewModel.isSearchingWebImages.collectAsStateWithLifecycle()
+    val projectDiskSizes by viewModel.projectDiskSizes.collectAsStateWithLifecycle()
+
+    var pendingSaveRecord by remember { mutableStateOf<ExportRecord?>(null) }
+
+    val notificationPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        viewModel.analyzeDocuments()
+    }
+
+    val startAnalysisWithNotifPerm: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.analyzeDocuments()
+        }
+    }
+
+    val navigateTo: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(HiradiaRoutes.DASHBOARD) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
+    val openDocsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.importFiles(uris) {
+                navigateTo(HiradiaRoutes.ANALYZE)
+            }
+        }
+    }
+
+    val createDocLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { targetUri ->
+        val record = pendingSaveRecord
+        if (targetUri != null && record != null) {
+            runCatching {
+                val srcFile = File(record.filePath)
+                if (srcFile.exists()) {
+                    context.contentResolver.openOutputStream(targetUri)?.use { out ->
+                        srcFile.inputStream().use { inp -> inp.copyTo(out) }
+                    }
+                }
+            }
+        }
+        pendingSaveRecord = null
+    }
+
+    val launchDocumentPicker = {
+        openDocsLauncher.launch(
+            arrayOf(
+                "application/pdf",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "image/jpeg",
+                "image/png"
+            )
+        )
+    }
+
+    val shareExportRecord: (ExportRecord) -> Unit = { rec ->
+        val file = File(rec.filePath)
+        if (file.exists()) {
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = rec.mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, rec.fileName))
+        }
+    }
+
+    val navItems = remember {
+        listOf(
+            NavDestination(HiradiaRoutes.DASHBOARD, Icons.Rounded.Home) { it.navDashboard },
+            NavDestination(HiradiaRoutes.ANALYZE, Icons.Rounded.Description) { it.navAnalyze },
+            NavDestination(HiradiaRoutes.STUDIO, Icons.Rounded.PictureAsPdf) { it.navStudio },
+            NavDestination(HiradiaRoutes.EXPORT, Icons.AutoMirrored.Rounded.FactCheck) { it.navExport },
+            NavDestination(HiradiaRoutes.SETTINGS, Icons.Rounded.Settings) { it.navSettings }
+        )
+    }
+
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route ?: HiradiaRoutes.DASHBOARD
+    val hasPdfSections = currentProject.sections.isNotEmpty()
+    val isRouteEnabled: (String) -> Boolean = { route ->
+        when (route) {
+            HiradiaRoutes.STUDIO, HiradiaRoutes.EXPORT -> hasPdfSections
+            else -> true
+        }
+    }
+
+    LaunchedEffect(currentProject.id, hasPdfSections, currentRoute) {
+        if (!hasPdfSections && (currentRoute == HiradiaRoutes.STUDIO || currentRoute == HiradiaRoutes.EXPORT)) {
+            navigateTo(
+                if (currentProject.documents.isNotEmpty() || currentProject.outline != null) {
+                    HiradiaRoutes.ANALYZE
+                } else {
+                    HiradiaRoutes.DASHBOARD
+                }
+            )
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 640.dp
+
+        Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        )
+                        .animateContentSize()
+                ) {
+                    HiradiaEditorialTopBar(
+                        currentRoute = currentRoute,
+                        uiLanguage = uiLanguage,
+                        darkMode = darkMode,
+                        onToggleLanguage = { viewModel.toggleUiLanguage() },
+                        onToggleDarkMode = { viewModel.setDarkMode(!darkMode) },
+                        onOpenHelp = { navigateTo(HiradiaRoutes.HELP) }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    TopToolbarAnalysisProgressStrip(
+                        status = analysisStatus,
+                        onOpenAnalyze = { navigateTo(HiradiaRoutes.ANALYZE) },
+                        onPause = { viewModel.pauseScientificAnalysis() },
+                        onResume = { viewModel.resumeScientificAnalysis() },
+                        onCancel = { viewModel.cancelActiveTask() }
+                    )
+                }
+            },
+            bottomBar = {
+                if (!useRail) {
+                    FloatingCapsuleBottomBar(
+                        navItems = navItems,
+                        currentRoute = currentRoute,
+                        isRouteEnabled = isRouteEnabled,
+                        strings = strings,
+                        onSelectRoute = { route -> if (isRouteEnabled(route)) navigateTo(route) }
+                    )
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useRail) {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Bottom)
+                            )
+                    ) {
+                        Spacer(modifier = Modifier.weight(0.1f))
+                        navItems.forEach { item ->
+                            val enabled = isRouteEnabled(item.route)
+                            NavigationRailItem(
+                                selected = currentRoute == item.route,
+                                enabled = enabled,
+                                onClick = { if (enabled) navigateTo(item.route) },
+                                icon = {
+                                    Box(modifier = Modifier.alpha(if (enabled) 1f else 0.38f)) {
+                                        Icon(item.icon, contentDescription = item.labelSelector(strings))
+                                        if (!enabled) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Lock,
+                                                contentDescription = strings.stageLockedHint,
+                                                modifier = Modifier.size(11.dp).align(Alignment.BottomEnd)
+                                            )
+                                        }
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        text = item.labelSelector(strings),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.alpha(if (enabled) 1f else 0.38f)
+                                    )
+                                },
+                                modifier = Modifier.testTag("rail_${item.route}")
+                            )
+                        }
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f).fillMaxSize()) {
+                    // Suppress duplicate floating banner when the top toolbar strip already shows active analysis
+                    TaskStatusBanner(
+                        taskState = taskState,
+                        suppressRunningBanner = analysisStatus.isRunning || analysisStatus.isPausedByUser,
+                        onCancel = { viewModel.cancelActiveTask() },
+                        onDismiss = { viewModel.clearTaskState() }
+                    )
+
+                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = HiradiaRoutes.DASHBOARD,
+                            enterTransition = { fadeIn(animationSpec = tween(220)) },
+                            exitTransition = { fadeOut(animationSpec = tween(180)) }
+                        ) {
+                            composable(HiradiaRoutes.DASHBOARD) {
+                                DashboardScreen(
+                                    uiLanguage = uiLanguage,
+                                    currentProject = currentProject,
+                                    recentProjects = recentProjectSummaries,
+                                    projectDiskSizes = projectDiskSizes,
+                                    readyApiKeysCount = apiKeys.count { it.isAvailableAt() },
+                                    totalApiKeysCount = apiKeys.size,
+                                    activeModelName = executionConfig.primaryModel,
+                                    onToggleLanguage = { viewModel.toggleUiLanguage() },
+                                    onNewProject = {
+                                        viewModel.startNewProject()
+                                        navigateTo(HiradiaRoutes.ANALYZE)
+                                    },
+                                    onPickDocuments = launchDocumentPicker,
+                                    onOpenProject = { summary ->
+                                        viewModel.openProjectById(summary.id) { loaded ->
+                                            val targetRoute = if ((loaded?.sections?.size ?: summary.sectionCount) > 0) {
+                                                HiradiaRoutes.STUDIO
+                                            } else {
+                                                HiradiaRoutes.ANALYZE
+                                            }
+                                            navigateTo(targetRoute)
+                                        }
+                                    },
+                                    onRenameProject = { id, newTitle -> viewModel.renameProject(id, newTitle) },
+                                    onDeleteProject = { viewModel.deleteProject(it) },
+                                    onNavigateHelp = { navigateTo(HiradiaRoutes.HELP) }
+                                )
+                            }
+                            composable(HiradiaRoutes.ANALYZE) {
+                                UploadAndOutlineScreen(
+                                    project = currentProject,
+                                    documentProcessor = viewModel.documentProcessor,
+                                    uiLanguage = uiLanguage,
+                                    analysisStatus = analysisStatus,
+                                    onProjectTitleChange = { viewModel.updateProjectTitle(it) },
+                                    onPickFiles = launchDocumentPicker,
+                                    onRemoveDoc = { viewModel.removeDocument(it) },
+                                    onAnalyzeDocuments = startAnalysisWithNotifPerm,
+                                    onPauseAnalysis = { viewModel.pauseScientificAnalysis() },
+                                    onResumeAnalysis = { viewModel.resumeScientificAnalysis() },
+                                    onCancelAnalysis = { viewModel.cancelActiveTask() },
+                                    onOpenApiKeysSettings = { navigateTo(HiradiaRoutes.SETTINGS) },
+                                    onUpdateSection = { viewModel.updateOutlineSection(it) },
+                                    onAddSection = { viewModel.addOutlineSection() },
+                                    onRemoveSection = { viewModel.removeOutlineSection(it) },
+                                    onGeneratePdfSections = {
+                                        viewModel.generatePdfSectionsAndVisuals {
+                                            navigateTo(HiradiaRoutes.STUDIO)
+                                        }
+                                    },
+                                    failedSectionCount = failedPdfSectionIds.size,
+                                    onRetryFailedSections = {
+                                        viewModel.retryFailedPdfSections {
+                                            navigateTo(HiradiaRoutes.STUDIO)
+                                        }
+                                    }
+                                )
+                            }
+                            composable(HiradiaRoutes.SETTINGS) {
+                                SettingsScreen(
+                                    settings = currentProject.settings,
+                                    uiLanguage = uiLanguage,
+                                    darkMode = darkMode,
+                                    apiKeys = apiKeys,
+                                    executionConfig = executionConfig,
+                                    isTestingAllKeys = isTestingAllKeys,
+                                    onUpdateSettings = { viewModel.updateSettings(it) },
+                                    onToggleUiLanguage = { viewModel.toggleUiLanguage() },
+                                    onToggleDarkMode = { viewModel.setDarkMode(it) },
+                                    onApplyPreset = { viewModel.applyEnginePreset(it) },
+                                    onSelectPrimaryModel = { viewModel.selectPrimaryModel(it) },
+                                    onSelectKeyMode = { viewModel.selectKeySelectionMode(it) },
+                                    onAddApiKeys = { raw, label -> viewModel.addApiKeys(raw, label) },
+                                    onUpdateApiKey = { id, lbl, key, prio -> viewModel.updateApiKey(id, lbl, key, prio) },
+                                    onMoveKeyPriority = { id, delta -> viewModel.moveKeyPriority(id, delta) },
+                                    onMoveKeyModelPriority = { id, modelId, delta -> viewModel.moveKeyModelPriority(id, modelId, delta) },
+                                    onToggleApiKey = { id, en -> viewModel.toggleApiKey(id, en) },
+                                    onRemoveApiKey = { viewModel.removeApiKey(it) },
+                                    onTestApiKey = { viewModel.testApiKey(it) },
+                                    onTestAllApiKeys = { viewModel.testAllApiKeys() },
+                                    onClearCooldowns = { viewModel.clearKeyCooldowns() }
+                                )
+                            }
+                            composable(HiradiaRoutes.STUDIO) {
+                                PdfStudioScreen(
+                                    project = currentProject,
+                                    selectedSectionIndex = selectedSectionIndex,
+                                    uiLanguage = uiLanguage,
+                                    canUndo = canUndo,
+                                    canRedo = canRedo,
+                                    webImageResults = webImageResults,
+                                    isSearchingWebImages = isSearchingWebImages,
+                                    onSelectSection = { viewModel.selectSection(it) },
+                                    onUpdateSection = { viewModel.updateSection(it) },
+                                    onUpdateVisualTemplate = { idx, spec -> viewModel.updateSectionVisualTemplate(idx, spec) },
+                                    onAddSection = { viewModel.addBlankSection() },
+                                    onDeleteSection = { viewModel.deleteSection(it) },
+                                    onMoveSection = { idx, delta -> viewModel.moveSection(idx, delta) },
+                                    onUndo = { viewModel.undoSections() },
+                                    onRedo = { viewModel.redoSections() },
+                                    onGeneratePdfSections = { viewModel.generatePdfSectionsAndVisuals() },
+                                    onRegenerateSection = { idx, instr -> viewModel.regenerateSection(idx, instr) },
+                                    onSearchWebImages = { q -> viewModel.searchWebImagesForSection(q) },
+                                    onApplyWebImage = { idx, cand -> viewModel.applyWebImageCandidateToSection(idx, cand) },
+                                    onGenerateIllustration = { idx, prompt -> viewModel.generateIllustrationForSection(idx, prompt) },
+                                    onEnhanceDiagram = { idx -> viewModel.enhanceOriginalDiagram(idx) },
+                                    onUseOriginalImage = { idx -> viewModel.useOriginalImageForSection(idx) },
+                                    onCropSectionImage = { idx, path, l, t, r, b -> viewModel.cropSectionImage(idx, path, l, t, r, b) },
+                                    onAutoTrimSectionImage = { idx, path -> viewModel.autoTrimSectionImage(idx, path) },
+                                    onReplaceGalleryImage = { idx, uri -> viewModel.replaceSectionImageFromUri(idx, uri) },
+                                    failedSectionCount = failedPdfSectionIds.size,
+                                    onRetryFailedSections = { viewModel.retryFailedPdfSections() }
+                                )
+                            }
+                            composable(HiradiaRoutes.EXPORT) {
+                                QualityAndExportScreen(
+                                    project = currentProject,
+                                    uiLanguage = uiLanguage,
+                                    exportHistory = exportHistory,
+                                    documentProcessor = viewModel.documentProcessor,
+                                    onRunQualityControl = { viewModel.runQualityControl() },
+                                    onJumpToSection = { idx ->
+                                        viewModel.selectSection(idx)
+                                        navigateTo(HiradiaRoutes.STUDIO)
+                                    },
+                                    onExportHandbookPdf = { viewModel.exportPdf(PdfDocumentLayoutMode.EDITORIAL_HANDBOOK) },
+                                    onExportCompactPdf = { viewModel.exportPdf(PdfDocumentLayoutMode.COMPACT_EXAM_NOTES) },
+                                    onExportIllustratedPdf = { viewModel.exportPdf(PdfDocumentLayoutMode.ILLUSTRATED_REPORT) },
+                                    onSaveRecordToDevice = { rec ->
+                                        pendingSaveRecord = rec
+                                        createDocLauncher.launch(rec.fileName)
+                                    },
+                                    onShareRecord = shareExportRecord,
+                                    onDeleteExportRecord = { viewModel.deleteExportRecord(it) }
+                                )
+                            }
+                            composable(HiradiaRoutes.HELP) {
+                                HelpScreen(uiLanguage = uiLanguage)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HiradiaEditorialTopBar(
+    currentRoute: String,
+    uiLanguage: UiLanguage,
+    darkMode: Boolean,
+    onToggleLanguage: () -> Unit,
+    onToggleDarkMode: () -> Unit,
+    onOpenHelp: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val isFa = uiLanguage == UiLanguage.FA
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_hiradia_logo_transparent),
+                contentDescription = strings.appName,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(38.dp)
+                    .testTag("topbar_brand_logo")
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = if (currentRoute == HiradiaRoutes.HELP) strings.helpAndGuide else strings.persianBrand,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isFa) "کارگاه هوشمند جزوه و PDF علمی" else "Academic PDF Studio",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(onClick = onToggleLanguage)
+                    .testTag("topbar_language_pill")
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Text(
+                        text = if (isFa) "EN" else "FA",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            IconButton(
+                onClick = onToggleDarkMode,
+                modifier = Modifier.size(48.dp).testTag("topbar_theme_toggle")
+            ) {
+                Icon(
+                    imageVector = if (darkMode) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                    contentDescription = strings.darkModeLabel,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            IconButton(
+                onClick = onOpenHelp,
+                modifier = Modifier.size(48.dp).testTag("topbar_help_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                    contentDescription = strings.helpAndGuide,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingCapsuleBottomBar(
+    navItems: List<NavDestination>,
+    currentRoute: String,
+    isRouteEnabled: (String) -> Boolean,
+    strings: com.example.localization.AppStrings,
+    onSelectRoute: (String) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            shadowElevation = 8.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                navItems.forEach { item ->
+                    val enabled = isRouteEnabled(item.route)
+                    val selected = currentRoute == item.route
+                    val pillColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                    val iconTint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val labelColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (enabled) 1f else 0.38f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(pillColor)
+                            .clickable(enabled = enabled) { onSelectRoute(item.route) }
+                            .padding(vertical = 7.dp, horizontal = 4.dp)
+                            .testTag("nav_${item.route}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = if (enabled) item.labelSelector(strings) else "${item.labelSelector(strings)} (${strings.stageLockedHint})",
+                                tint = if (selected) AntiqueGold else iconTint,
+                                modifier = Modifier.size(21.dp)
+                            )
+                            if (!enabled) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(11.dp).align(Alignment.BottomEnd)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = item.labelSelector(strings),
+                            color = labelColor,
+                            fontSize = 10.2.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopToolbarAnalysisProgressStrip(
+    status: AnalysisLiveStatus,
+    onOpenAnalyze: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit
+) {
+    AnimatedVisibility(
+        visible = status.isRunning || status.isPausedByUser,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+    ) {
+        Surface(
+            color = if (status.isPausedByUser) MaterialTheme.colorScheme.surfaceVariant
+            else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("toolbar_live_progress_strip")
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    // Isolated clickable area for navigating to outline/analysis so inner action buttons never clash
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onOpenAnalyze() }
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                status.isPausedRetrying -> Icons.Rounded.Autorenew
+                                status.isPausedByUser -> Icons.Rounded.Pause
+                                else -> Icons.Rounded.Speed
+                            },
+                            contentDescription = null,
+                            tint = if (status.isPausedRetrying || status.isPausedByUser) ScientificWarning else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${status.progressPercent}% • ${status.completedUnits}/${status.totalUnits.coerceAtLeast(1)} • ${status.stage}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val etaPart = status.estimatedRemainingSec?.takeIf { status.isRunning && it > 0 }?.let { " • ~${it}s" }.orEmpty()
+                            val workerPart = if (status.activeWorkersCount > 0) " • ${status.activeWorkersCount}x" else ""
+                            val keyPart = if (status.currentKeyLabel.isNotBlank()) " • ${status.currentKeyLabel}" else ""
+                            Text(
+                                text = "${status.currentModel}$workerPart$keyPart$etaPart",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (status.isRunning) {
+                            IconButton(onClick = onPause, modifier = Modifier.size(48.dp)) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Pause,
+                                    contentDescription = "Pause",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        } else if (status.isPausedByUser) {
+                            IconButton(onClick = onResume, modifier = Modifier.size(48.dp)) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Resume",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        IconButton(onClick = onCancel, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Cancel,
+                                contentDescription = "Cancel",
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+                if (status.totalUnits > 0) {
+                    LinearProgressIndicator(
+                        progress = { (status.completedUnits.toFloat() / status.totalUnits.toFloat()).coerceIn(0.03f, 1f) },
+                        modifier = Modifier.fillMaxWidth().clip(CircleShape)
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+    }
+}
